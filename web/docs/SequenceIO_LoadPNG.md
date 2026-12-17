@@ -3,10 +3,13 @@
 Loads a numbered PNG sequence (8 or 16 bits, with or without alpha) from a folder of the ComfyUI host as an IMAGE batch, like a video. Its outputs feed any image or video node, or ComfyUI's Save Video.
 
 ## How to use
-1. Type or paste the sequence's folder in `folder`: an absolute path on the ComfyUI host, a path relative to ComfyUI's output (or input) folder, or the path of one frame, which uses its folder and its sequence.
-2. Leave `pattern` at `*` to take the longest PNG sequence of the folder, or name one: `beauty.####.png` or `beauty_*.png`.
-3. Folders outside ComfyUI's output, input and temp folders must be listed in `allowed_roots` of `<ComfyUI user dir>/default/sequence_io/config.json` (or set `"allow_any_path": true` there); the next run picks the change up.
-4. Set `fps`, then queue. The node shows frames, size, fps and folder under its widgets after it runs.
+1. Click **Browse sequence…** at the bottom of the node. The dialog shows the host's folders on the left and the PNG sequences of the open folder on the right, with thumbnail, frame range, size and missing frames.
+2. To leave ComfyUI's output, input and temp folders, tick **Allow any folder on this host** at the top of the dialog. ComfyUI keeps the setting for every user; if it is greyed out, it is locked in the pack's settings.
+3. Pick a root, open folders, or paste a host path in the path bar and press Enter. Pasting the path of one frame opens its folder.
+4. Click **Load** on a sequence (or double-click it): `folder` and `pattern` are filled in. **Use this folder** fills `folder` and sets `pattern` to `*`, unless the folder holds a single sequence.
+5. Set `fps`, then queue. The node shows frames, size, fps and folder under its widgets after it runs.
+
+You can also type or paste the path straight into `folder`; folders outside ComfyUI's own need the switch above or `allowed_roots` in `<ComfyUI user dir>/default/sequence_io/config.json`.
 
 ## Settings that matter
 - **pattern**: `*` loads the longest sequence in the folder. A template such as `render_####.png` or a glob such as `render_*.png` picks one; matching ignores case.

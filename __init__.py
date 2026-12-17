@@ -9,8 +9,17 @@ pasar por un MP4 comprimido. Pensado para VFX / producción audiovisual con mode
 Instalación: copia esta carpeta en ComfyUI/custom_nodes/ e instala `requirements.txt`
 (opencv-python, OpenEXR). Reinicia ComfyUI.
 """
+import logging
+
 from .sequence_io.nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS
 
 WEB_DIRECTORY = "./web"
+
+# Rutas HTTP (explorador de carpetas, permisos, cola). Protegido para no tumbar ComfyUI si falla
+# y para poder importar el paquete fuera de ComfyUI (tests).
+try:
+    from .sequence_io import routes  # noqa: F401  (importar = registrar)
+except Exception as exc:  # pragma: no cover
+    logging.getLogger("SequenceIO").warning("[SequenceIO] No se pudieron registrar las rutas HTTP: %s", exc)
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]

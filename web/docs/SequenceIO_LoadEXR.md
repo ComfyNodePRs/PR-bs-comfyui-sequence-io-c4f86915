@@ -3,10 +3,12 @@
 Loads a numbered OpenEXR sequence (half or float, any compression, named layers) from a folder of the ComfyUI host as an IMAGE batch, converting linear light to the sRGB values ComfyUI expects. Its outputs feed any image or video node, or ComfyUI's Save Video.
 
 ## How to use
-1. Type or paste the sequence's folder in `folder`: an absolute path on the ComfyUI host, a path relative to ComfyUI's output (or input) folder, or the path of one frame, which uses its folder and its sequence.
-2. Leave `pattern` at `*` to take the longest EXR sequence of the folder, or name one: `beauty.####.exr` or `beauty_*.exr`.
-3. Folders outside ComfyUI's output, input and temp folders must be listed in `allowed_roots` of `<ComfyUI user dir>/default/sequence_io/config.json` (or set `"allow_any_path": true` there); the next run picks the change up.
-4. Set `layer` if you need one, then queue.
+1. Click **Browse sequence…** at the bottom of the node. The dialog lists the host's folders and the EXR sequences of the open folder, with a thumbnail (shown linear to sRGB), frame range, size and missing frames.
+2. To leave ComfyUI's output, input and temp folders, tick **Allow any folder on this host** at the top of the dialog. ComfyUI keeps the setting for every user; if it is greyed out, it is locked in the pack's settings.
+3. Pick a root, open folders, or paste a host path (or one frame's path) in the path bar and press Enter.
+4. Click **Load** on a sequence (or double-click it) to fill `folder` and `pattern`, set `layer` if you need one, then queue.
+
+You can also type or paste the path straight into `folder`; folders outside ComfyUI's own need the switch above or `allowed_roots` in `<ComfyUI user dir>/default/sequence_io/config.json`.
 
 ## Settings that matter
 - **pattern / frame_range / skip_first_frames / frame_count / frame_step / missing_frames**: as on the PNG loader. `frame_range` takes frame numbers (`1001-1100`).

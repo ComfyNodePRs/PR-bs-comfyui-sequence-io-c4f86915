@@ -11,6 +11,7 @@ import _fake
 
 _fake.fresh_env()
 codecs = _fake.mod("codecs")
+thumbs = _fake.mod("thumbs")
 
 
 def _rgba(h=24, w=32, dtype=np.uint8):
@@ -119,3 +120,19 @@ def test_exr_layers_and_display_window():
     arr, _ = codecs.decode_exr(p2)
     assert arr.shape == (12, 20, 3) and float(arr[0, 0, 0]) == 0.0 and float(arr[1, 2, 0]) == 0.25
     assert codecs.image_size(p2) == (20, 12)
+
+
+def test_thumbnail_all_formats():
+    d = tempfile.mkdtemp()
+    arr = _rgba(40, 60)
+    p = os.path.join(d, "a.png")
+    codecs.write_bytes_atomic(p, codecs.encode_png(arr))
+    data = thumbs.thumbnail(p, 32)
+    assert data[:2] == b"\xff\xd8"  # JPEG
+    assert thumbs.thumbnail(p, 32) is data  # caché
+    with Image.open(p.replace("a.png", "a.png")) as im:
+        assert im.size == (60, 40)
+    if codecs.HAS_OPENEXR:
+        pe = os.path.join(d, "a.exr")
+        codecs.write_exr(pe, np.ones((40, 60, 3), np.float32) * 5, None, "half", "zip")
+        assert thumbs.thumbnail(pe, 32)[:2] == b"\xff\xd8"

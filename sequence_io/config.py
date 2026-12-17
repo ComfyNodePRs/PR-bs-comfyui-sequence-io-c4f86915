@@ -8,11 +8,11 @@ para sobrevivir a actualizaciones del paquete. Claves:
   - allow_any_path     : True => los nodos pueden leer/escribir en CUALQUIER carpeta del host.
                          False (por defecto) => solo output/input/temp de ComfyUI + `allowed_roots`.
   - allowed_roots      : lista de carpetas raíz extra permitidas (lectura y escritura).
-  - lock_permissions   : True => update() no puede cambiar las dos claves anteriores
+  - lock_permissions   : True => la interfaz no puede cambiar las dos claves anteriores
                          (útil en servidores compartidos; se edita el JSON a mano).
   - io_threads         : hilos de lectura/escritura (0 = automático: min(8, CPUs)).
   - memory_guard       : abortar cargas que no caben en la RAM disponible.
-  - thumbnail_size     : reservado para el explorador de carpetas (no se usa en esta versión).
+  - thumbnail_size     : tamaño (px) de las miniaturas del explorador.
 
 """
 import copy
@@ -104,7 +104,7 @@ def get():
 
 
 def update(partial):
-    """Actualiza claves. Rechaza claves bloqueadas (PermissionError)."""
+    """Actualiza claves desde la UI. Rechaza claves bloqueadas (PermissionError)."""
     current = get()
     locked = set(current["locked_keys"])
     disk = load()

@@ -19,7 +19,7 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-MODULES = ["test_sequence", "test_paths", "test_codecs", "test_nodes"]
+MODULES = ["test_sequence", "test_paths", "test_codecs", "test_nodes", "test_routes"]
 
 
 def run(filters):

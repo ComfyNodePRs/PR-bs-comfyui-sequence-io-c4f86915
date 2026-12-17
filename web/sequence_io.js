@@ -2,14 +2,18 @@
 // Copyright (C) 2026 Enob-Studio S.L. and Juan Gea
 // Sequence IO — frontend.
 //
-//   1. Indicador flotante + notificaciones de los trabajos de escritura en segundo plano (websocket).
-//   2. Resumen de la última ejecución dibujado en el propio nodo (frames, tamaño, fps, carpeta).
+//   1. Botón "Browse" en cada nodo -> explorador de carpetas del HOST (donde corre ComfyUI, sea
+//      Windows, Linux o macOS: la navegación la hace el backend, el navegador solo pinta). Muestra
+//      miniaturas de las secuencias detectadas y el interruptor de permisos "cualquier carpeta".
+//   2. Indicador flotante + notificaciones de los trabajos de escritura en segundo plano (websocket).
+//   3. Resumen de la última ejecución dibujado en el propio nodo (frames, tamaño, fps, carpeta).
 //
 // Solo usa las APIs públicas del frontend (app / api) y DOM plano; sin dependencias.
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
 const EXTS = { PNG: "png", JPG: "jpg,jpeg", EXR: "exr" };
+const LS_KEY = "SequenceIO.lastPath.";
 
 // ----------------------------------------------------------------------------------------------
 // Utilidades
@@ -20,6 +24,14 @@ function toast(severity, summary, detail, life = 5000) {
     if (t?.add) return t.add({ severity, summary, detail, life });
   } catch (e) { /* sin sistema de toasts */ }
   (severity === "error" ? console.error : console.log)(`[SequenceIO] ${summary}${detail ? " — " + detail : ""}`);
+}
+
+async function request(url, body) {
+  const opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const res = await api.fetchApi(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
 }
 
 function el(tag, attrs = {}, ...children) {
@@ -42,9 +54,40 @@ function humanBytes(n) {
   return `${n.toFixed(i ? 1 : 0)} ${u[i]}`;
 }
 
+const isEnter = (e) => e.key === "Enter" || e.code === "Enter" || e.code === "NumpadEnter" || e.keyCode === 13;
+
 function nodeInfo(nodeName) {
   const m = /^SequenceIO_(Load|Save)(PNG|JPG|EXR)$/.exec(nodeName || "");
   return m ? { mode: m[1].toLowerCase(), fmt: m[2], exts: EXTS[m[2]], ext: EXTS[m[2]].split(",")[0] } : null;
+}
+
+function getWidget(node, name) {
+  return node.widgets?.find((w) => w.name === name);
+}
+
+function setWidget(node, name, value) {
+  const w = getWidget(node, name);
+  if (!w) return;
+  w.value = value;
+  try { w.callback?.(value, app.canvas, node); } catch (e) { /* ignorar */ }
+  node.setDirtyCanvas?.(true, true);
+}
+
+// "shot.####" + 1001 + "exr" -> "shot.1001.exr" (misma regla que el backend: último grupo de '#')
+function exampleName(template, number, ext) {
+  let t = String(template || "").trim().replace(/\\/g, "/");
+  t = t.slice(t.lastIndexOf("/") + 1);
+  const extMatch = /\.([A-Za-z0-9]{2,5})$/.exec(t);
+  if (extMatch && t.includes("#")) { ext = extMatch[1].toLowerCase(); t = t.slice(0, extMatch.index); }
+  if (!t) t = "frame_####";
+  const runs = [...t.matchAll(/#+/g)];
+  if (!runs.length) return `${t}_${String(number).padStart(4, "0")}.${ext}`;
+  const r = runs[runs.length - 1];
+  return `${t.slice(0, r.index)}${String(number).padStart(r[0].length, "0")}${t.slice(r.index + r[0].length)}.${ext}`;
+}
+
+function templatePattern(template, ext) {
+  return exampleName(template, 0, ext).replace(/\d+(?=[^\d]*\.[A-Za-z0-9]+$)/, (m) => "#".repeat(m.length));
 }
 
 // ----------------------------------------------------------------------------------------------
@@ -109,6 +152,242 @@ function injectCSS() {
   if (!document.getElementById("seqio-css")) document.head.append(el("style", { id: "seqio-css" }, CSS));
 }
 
+// ----------------------------------------------------------------------------------------------
+// Explorador de carpetas del host
+// ----------------------------------------------------------------------------------------------
+class FolderBrowser {
+  constructor() {
+    this.overlay = null;
+    this.state = { path: "", data: null, selectedSeq: null, mode: "load", exts: "", ext: "", fmt: "" };
+  }
+
+  open(node, info) {
+    injectCSS();
+    this.node = node;
+    Object.assign(this.state, { mode: info.mode, exts: info.exts, ext: info.ext, fmt: info.fmt, selectedSeq: null, data: null });
+    this.build();
+    document.body.append(this.overlay);
+    this.keyHandler = (e) => { if (e.key === "Escape") this.close(); };
+    window.addEventListener("keydown", this.keyHandler);
+    const start = (getWidget(node, "folder")?.value || "").trim() || localStorage.getItem(LS_KEY + info.mode) || "";
+    this.navigate(start, true);
+  }
+
+  close() {
+    window.removeEventListener("keydown", this.keyHandler);
+    this.overlay?.remove();
+    this.overlay = null;
+  }
+
+  build() {
+    const isLoad = this.state.mode === "load";
+    const fmt = this.state.fmt;
+    this.permCheck = el("input", { type: "checkbox", onchange: () => this.setPermission(this.permCheck.checked) });
+    this.permNote = el("span", { class: "seqio-note" });
+    this.rootsBar = el("div", { class: "seqio-roots" });
+    this.pathInput = el("input", { type: "text", placeholder: "Type or paste a folder path (on the ComfyUI host) and press Enter", spellcheck: "false",
+      onkeydown: (e) => { if (isEnter(e)) { e.preventDefault(); this.navigate(this.pathInput.value); } } });
+    this.mkdirInput = el("input", { type: "text", placeholder: "New folder name", spellcheck: "false",
+      onkeydown: (e) => { if (isEnter(e)) { e.preventDefault(); this.mkdir(); } if (e.key === "Escape") { e.stopPropagation(); this.toggleMkdir(false); } } });
+    this.mkdirRow = el("div", { class: "seqio-mkdir" }, this.mkdirInput,
+      el("button", { class: "seqio-btn primary", onclick: () => this.mkdir() }, "Create"),
+      el("button", { class: "seqio-btn", onclick: () => this.toggleMkdir(false) }, "✕"));
+    this.dirList = el("div", { class: "seqio-list" });
+    this.seqList = el("div", { class: "seqio-list" });
+    this.status = el("div", { class: "seqio-status" });
+    this.okBtn = el("button", { class: "seqio-btn primary", onclick: () => this.accept() }, isLoad ? "Use this folder" : "Save here");
+    this.mkdirBtn = el("button", { class: "seqio-btn", onclick: () => this.toggleMkdir() }, "+ New folder");
+    this.upBtn = el("button", { class: "seqio-btn", title: "Parent folder", onclick: () => this.up() }, "↑ Up");
+
+    const dlg = el("div", { class: "seqio-dlg", role: "dialog" },
+      el("div", { class: "seqio-head" },
+        el("h3", {}, isLoad ? `Load ${fmt} sequence — pick a folder or a sequence` : `Save ${fmt} sequence — pick the destination folder`),
+        el("button", { class: "seqio-x", title: "Close (Esc)", onclick: () => this.close() }, "×")),
+      el("div", { class: "seqio-perm" },
+        el("label", {}, this.permCheck, "Allow any folder on this host (outside ComfyUI output/input)"),
+        this.permNote),
+      this.rootsBar,
+      el("div", { class: "seqio-pathbar" }, this.upBtn, this.pathInput,
+        el("button", { class: "seqio-btn", onclick: () => this.navigate(this.pathInput.value) }, "Go"),
+        el("button", { class: "seqio-btn", title: "Refresh", onclick: () => this.navigate(this.state.path) }, "⟳"),
+        this.mkdirBtn),
+      el("div", { class: "seqio-body" },
+        el("div", { class: "seqio-pane" }, el("div", { class: "seqio-pane-title" }, "Folders"), this.mkdirRow, this.dirList),
+        el("div", { class: "seqio-pane" }, el("div", { class: "seqio-pane-title" }, isLoad ? `${fmt} sequences in this folder` : `Existing ${fmt} sequences here`), this.seqList)),
+      el("div", { class: "seqio-foot" }, this.status,
+        el("button", { class: "seqio-btn", onclick: () => this.close() }, "Cancel"), this.okBtn));
+    this.overlay = el("div", { class: "seqio-overlay", onclick: (e) => { if (e.target === this.overlay) this.close(); } }, dlg);
+  }
+
+  // --- permisos ---------------------------------------------------------------------------
+  renderPermission(cfg) {
+    const locked = (cfg.locked_keys || []).includes("allow_any_path");
+    this.permCheck.checked = !!cfg.allow_any_path;
+    this.permCheck.disabled = locked;
+    this.permNote.textContent = locked ? "Locked by config.json / environment variable."
+      : cfg.allow_any_path ? "Enabled: nodes may read and write anywhere the ComfyUI process can."
+        : "Off: only ComfyUI output/input/temp" + (cfg.allowed_roots?.length ? ` and ${cfg.allowed_roots.length} allowed root(s).` : ".");
+    this.permNote.classList.toggle("seqio-warn", !!cfg.allow_any_path && !locked);
+  }
+
+  async setPermission(value) {
+    try {
+      await request("/sequence_io/config", { allow_any_path: value });
+      toast(value ? "warn" : "info", "Sequence IO", value ? "Any folder on the host is now allowed." : "Access restricted to ComfyUI folders again.");
+      await this.navigate(this.state.path, true);
+    } catch (e) {
+      this.permCheck.checked = !value;
+      toast("error", "Sequence IO", String(e.message || e));
+    }
+  }
+
+  // --- navegación -------------------------------------------------------------------------
+  async navigate(path, silent = false) {
+    this.setStatus("Loading…");
+    try {
+      const data = await request(`/sequence_io/browse?path=${encodeURIComponent(path || "")}&exts=${encodeURIComponent(this.state.exts)}`);
+      Object.assign(this.state, { path: data.path, data, selectedSeq: null });
+      if (data.config) this.renderPermission(data.config);
+      if (data.path) localStorage.setItem(LS_KEY + this.state.mode, data.path);
+      this.toggleMkdir(false);
+      this.render(data);
+    } catch (e) {
+      const msg = String(e.message || e);
+      if (!silent || !path) this.setStatus(msg, true);
+      if (path) return this.navigate("", true); // carpeta no válida / sin permiso: volver a las raíces
+    }
+  }
+
+  up() {
+    if (this.state.data) this.navigate(this.state.data.parent ?? "");
+  }
+
+  setStatus(text, isError = false) {
+    this.status.textContent = text;
+    this.status.classList.toggle("seqio-err", isError);
+  }
+
+  render(data) {
+    const isLoad = this.state.mode === "load";
+    this.pathInput.value = data.path || "";
+    this.upBtn.disabled = data.is_root_list;
+    this.mkdirBtn.disabled = data.is_root_list || !data.can_write;
+    this.okBtn.disabled = data.is_root_list || (!isLoad && !data.can_write);
+    this.okBtn.textContent = isLoad ? "Use this folder" : "Save here";
+
+    // Raíces: chips siempre actualizados (el backend los manda en cada respuesta)
+    this.rootsBar.replaceChildren();
+    const roots = data.roots || [];
+    let active = null;
+    for (const r of roots) {
+      if (data.path && data.path.toLowerCase().startsWith(r.path.toLowerCase()) && (!active || r.path.length > active.path.length)) active = r;
+    }
+    for (const r of roots) {
+      const icon = r.kind === "drive" || r.kind === "mount" ? "💽" : r.kind === "home" ? "🏠" : "📁";
+      const chip = el("button", { class: "seqio-chip" + (r === active ? " active" : ""), title: r.path, onclick: () => this.navigate(r.path) }, `${icon} ${r.name}`);
+      this.rootsBar.append(chip);
+    }
+    if (!roots.length) this.rootsBar.append(el("span", { class: "seqio-note" }, "No accessible roots."));
+
+    // Carpetas
+    this.dirList.replaceChildren();
+    const entries = data.is_root_list ? roots : data.dirs;
+    for (const d of entries) this.dirList.append(this.dirRow(d.name, d.path, d.kind));
+    if (!entries.length) this.dirList.append(el("div", { class: "seqio-empty" }, data.is_root_list ? "No folders available. Enable 'Allow any folder' above." : "No subfolders"));
+
+    // Secuencias
+    this.seqList.replaceChildren();
+    const seqs = data.sequences || [];
+    for (const s of seqs) this.seqList.append(this.seqRow(s));
+    if (!seqs.length) this.seqList.append(el("div", { class: "seqio-empty" }, data.is_root_list ? "Pick a root to start." : `No ${this.state.fmt} sequences in this folder.`));
+
+    // Estado / ayuda contextual
+    if (data.is_root_list) return this.setStatus("Pick a root, or type a path of the ComfyUI host.");
+    const parts = [`${data.dirs.length} folder(s), ${seqs.length} sequence(s)`];
+    if (!data.can_write) parts.push("read-only (outside the allowed write roots)");
+    else if (!data.writable) parts.push("not writable by the ComfyUI process");
+    if (!isLoad && data.can_write) {
+      const template = getWidget(this.node, "filename")?.value || "frame_####";
+      const start = Number(getWidget(this.node, "start_number")?.value ?? 1);
+      const policy = getWidget(this.node, "existing_files")?.value || "overwrite";
+      const pattern = templatePattern(template, this.state.ext);
+      const clash = seqs.find((s) => s.pattern === pattern);
+      parts.push(`will write ${exampleName(template, start, this.state.ext)}, …`);
+      if (clash) parts.push(`⚠ ${pattern} already exists here (${clash.count} frames, ${clash.first}–${clash.last}) → existing_files = ${policy}`);
+    }
+    this.setStatus(parts.join(" · "));
+  }
+
+  dirRow(name, path, kind) {
+    const icon = kind === "drive" || kind === "mount" ? "💽" : kind === "home" ? "🏠" : "📁";
+    return el("div", { class: "seqio-dir", title: path, onclick: () => this.navigate(path) },
+      el("span", {}, icon), el("span", { class: "seqio-dir-name" }, name));
+  }
+
+  seqRow(s) {
+    const isLoad = this.state.mode === "load";
+    const img = el("img", { class: "seqio-thumb", loading: "lazy", alt: "" });
+    if (s.first_file) img.src = api.apiURL(`/sequence_io/thumb?path=${encodeURIComponent(s.first_file)}&size=224`);
+    img.addEventListener("error", () => img.removeAttribute("src"));
+    const range = s.first !== null && s.first !== undefined ? `${s.first}–${s.last}` : "unnumbered";
+    const meta = [`${s.count} frame${s.count === 1 ? "" : "s"}`, range];
+    if (s.width) meta.push(`${s.width}×${s.height}`);
+    meta.push(humanBytes(s.size_bytes));
+    const metaEl = el("div", { class: "seqio-seq-meta" }, meta.join(" · "));
+    if (s.missing) metaEl.append(" · ", el("span", { class: "bad" }, `${s.missing} missing`));
+    const row = el("div", { class: "seqio-seq" }, img,
+      el("div", { class: "seqio-seq-info" }, el("div", { class: "seqio-seq-name" }, s.pattern), metaEl));
+    if (isLoad) {
+      row.style.cursor = "pointer";
+      row.title = "Click to select, double-click to load";
+      row.addEventListener("click", () => this.selectSeq(s, row));
+      row.addEventListener("dblclick", () => { this.selectSeq(s, row); this.accept(); });
+      row.append(el("button", { class: "seqio-btn primary", onclick: (e) => { e.stopPropagation(); this.selectSeq(s, row); this.accept(); } }, "Load"));
+    } else {
+      row.append(el("button", { class: "seqio-btn", title: "Set the node's filename to this sequence's name (start_number is left as is)",
+        onclick: () => { setWidget(this.node, "filename", s.pattern.replace(/\.[^.]+$/, "")); this.render(this.state.data); toast("info", "Sequence IO", `filename = ${s.pattern.replace(/\.[^.]+$/, "")}`); } }, "Use name"));
+    }
+    return row;
+  }
+
+  selectSeq(s, row) {
+    this.state.selectedSeq = s;
+    for (const r of this.seqList.children) r.classList.remove("selected");
+    row.classList.add("selected");
+    this.okBtn.textContent = `Load ${s.pattern}`;
+  }
+
+  toggleMkdir(open) {
+    const show = open === undefined ? !this.mkdirRow.classList.contains("open") : open;
+    this.mkdirRow.classList.toggle("open", show);
+    if (show) { this.mkdirInput.value = ""; this.mkdirInput.focus(); }
+  }
+
+  async mkdir() {
+    const name = this.mkdirInput.value.trim();
+    if (!name) return;
+    try {
+      const r = await request("/sequence_io/mkdir", { path: this.state.path, name });
+      await this.navigate(r.path);
+    } catch (e) {
+      toast("error", "Sequence IO", String(e.message || e));
+    }
+  }
+
+  accept() {
+    const d = this.state.data;
+    if (!d || d.is_root_list) return;
+    setWidget(this.node, "folder", d.path);
+    if (this.state.mode === "load") {
+      const s = this.state.selectedSeq || (d.sequences?.length === 1 ? d.sequences[0] : null);
+      setWidget(this.node, "pattern", s ? s.pattern : "*");
+      if (!s && d.sequences?.length > 1) toast("info", "Sequence IO", `${d.sequences.length} sequences found; the longest will be loaded. Pick one to be explicit.`);
+    }
+    this.close();
+  }
+}
+
+const browser = new FolderBrowser();
 
 // ----------------------------------------------------------------------------------------------
 // Indicador de trabajos en segundo plano
@@ -136,6 +415,8 @@ const jobsPanel = {
       const pct = j.total ? Math.round((100 * j.done) / j.total) : 0;
       const title = el("div", { class: "seqio-job-title" }, el("span", { title: j.folder }, j.description),
         el("span", {}, j.status === "running" ? `${j.done}/${j.total}` : j.status));
+      if (active.includes(j)) title.append(el("button", { class: "seqio-btn", style: "padding:1px 6px", title: "Cancel",
+        onclick: () => request("/sequence_io/jobs/cancel", { id: j.id }).catch(() => {}) }, "✕"));
       this.el.append(el("div", { class: `seqio-job ${j.status}` }, title,
         el("div", { class: "seqio-bar" }, el("i", { style: `width:${j.status === "done" ? 100 : pct}%` }))));
     }
@@ -224,6 +505,15 @@ app.registerExtension({
   async beforeRegisterNodeDef(nodeType, nodeData) {
     const info = nodeInfo(nodeData?.name);
     if (!info) return;
+    const origCreated = nodeType.prototype.onNodeCreated;
+    nodeType.prototype.onNodeCreated = function () {
+      const r = origCreated?.apply(this, arguments);
+      // El botón va el ÚLTIMO y no se serializa: no desplaza los widgets_values de workflows guardados.
+      const btn = this.addWidget("button", info.mode === "load" ? "📂 Browse sequence…" : "📁 Choose folder…", null, () => browser.open(this, info));
+      btn.serialize = false;
+      if (btn.options) btn.options.serialize = false;
+      return r;
+    };
     installSummary(nodeType, info);
   },
 });

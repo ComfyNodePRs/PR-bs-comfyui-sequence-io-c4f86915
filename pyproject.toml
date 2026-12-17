@@ -1,7 +1,7 @@
 [project]
 name = "bs-comfyui-sequence-io"
-version = "1.0.0"
-description = "Load and save image sequences (PNG 8/16-bit, JPG, OpenEXR half/float) as if they were videos: IMAGE batch + MASK + VIDEO + fps, from/to ComfyUI's folders or any host folder you allow in config.json. Parallel I/O and background writes, built for VFX / video-model pipelines."
+version = "1.1.0"
+description = "Load and save image sequences (PNG 8/16-bit, JPG, OpenEXR half/float) as if they were videos: IMAGE batch + MASK + VIDEO + fps. Host folder browser with thumbnails; folders outside ComfyUI's own need an explicit permission, off by default. Parallel I/O and background writes, built for VFX / video-model pipelines. A Bone-Studio tool."
 authors = [
     { name = "Enob-Studio S.L." },
     { name = "Juan Gea", email = "juangea@bone-studio.com" },
@@ -24,5 +24,5 @@ Issues = "https://github.com/juangea/bs-comfyui-sequence-io/issues"
 # Metadata for the ComfyUI Registry (comfy-cli). Does not affect runtime.
 [tool.comfy]
 PublisherId = "bonestudio"
-DisplayName = "BS Sequence IO"
+DisplayName = "Bone-Studio Sequence IO"
 Icon = "https://raw.githubusercontent.com/juangea/bs-comfyui-sequence-io/main/docs/icon.png"

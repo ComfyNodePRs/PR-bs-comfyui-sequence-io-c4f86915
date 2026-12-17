@@ -7,7 +7,8 @@ un único hilo trabajador escribe las secuencias una tras otra (cada trabajo usa
 propio pool de hilos para codificar). La cola está acotada: si hay demasiados trabajos pendientes,
 el nodo espera (contrapresión) para no acumular en RAM decenas de lotes de imágenes.
 
-Progreso y resultado se notifican al frontend por websocket (`sequence_io.job`).
+Progreso y resultado se notifican al frontend por websocket (`sequence_io.job`) y por HTTP
+(`GET /sequence_io/jobs`).
 """
 import logging
 import queue

@@ -97,8 +97,8 @@ def check_allowed(path, mode="read"):
     verb = "escribir en" if mode == "write" else "leer"
     raise PermissionError(
         f"Sequence IO: no está permitido {verb} '{path}'. Está fuera de las carpetas de ComfyUI. "
-        "Añade la carpeta a `allowed_roots` en <carpeta user de ComfyUI>/default/sequence_io/config.json "
-        "(o pon \"allow_any_path\": true); vale en la siguiente ejecución, sin reiniciar."
+        "Activa 'Allow any folder on this host' en el explorador de carpetas del nodo, o añade la carpeta "
+        "a `allowed_roots` en <carpeta user de ComfyUI>/default/sequence_io/config.json; vale en la siguiente ejecución."
     )
 
 

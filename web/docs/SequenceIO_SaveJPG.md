@@ -4,9 +4,12 @@ Writes an IMAGE batch as a numbered JPEG sequence in any allowed folder of the C
 
 ## How to use
 1. Connect your frames to `images`. JPEG has no alpha, so there is no mask input.
-2. Type or paste the destination in `folder`: an absolute path on the ComfyUI host, or a path relative to ComfyUI's output folder (empty = output). A folder that does not exist yet is created.
-3. Folders outside ComfyUI's output folder must be listed in `allowed_roots` of `<ComfyUI user dir>/default/sequence_io/config.json` (or set `"allow_any_path": true` there); the next run picks the change up.
-4. Set `filename` and `start_number`, then queue.
+2. Click **Choose folder…** at the bottom of the node. Ticking **Allow any folder on this host** at the top of the dialog lets the node write outside ComfyUI's output folder; ComfyUI keeps the setting for every user, and it is greyed out when the pack's settings lock it.
+3. Open the destination (or paste a host path and press Enter), create one with **+ New folder** if needed, and click **Save here** to fill `folder`.
+4. The dialog footer shows the first file name that will be written and warns when a sequence with that name is already there. **Use name** copies an existing sequence's name into `filename`.
+5. Set `filename` and `start_number`, then queue.
+
+You can also type or paste the path straight into `folder`; folders outside ComfyUI's own need the switch above or `allowed_roots` in `<ComfyUI user dir>/default/sequence_io/config.json`.
 
 ## Settings that matter
 - **folder**: empty writes to ComfyUI's output; a relative path is a subfolder of output.
