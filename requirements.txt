@@ -1,0 +1,5 @@
+# Dependencias de Bone-Studio Sequence IO (ademas de las que ya trae ComfyUI: torch, numpy, Pillow, aiohttp, psutil)
+# OpenCV: codificacion/decodificacion rapida de PNG (8/16 bits) y JPEG. >=4.5.4 por IMWRITE_JPEG_SAMPLING_FACTOR.
+opencv-python>=4.5.4
+# OpenEXR 3.x (API nueva OpenEXR.File): EXR half/float, todas las compresiones, capas, atributos.
+OpenEXR>=3.2

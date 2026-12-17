@@ -1,0 +1,28 @@
+[project]
+name = "bs-comfyui-sequence-io"
+version = "1.0.0"
+description = "Load and save image sequences (PNG 8/16-bit, JPG, OpenEXR half/float) as if they were videos: IMAGE batch + MASK + VIDEO + fps, from/to ComfyUI's folders or any host folder you allow in config.json. Parallel I/O and background writes, built for VFX / video-model pipelines."
+authors = [
+    { name = "Enob-Studio S.L." },
+    { name = "Juan Gea", email = "juangea@bone-studio.com" },
+]
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+readme = "README.md"
+# torch, numpy, Pillow, aiohttp and psutil are provided by ComfyUI itself.
+dependencies = ["opencv-python>=4.5.4", "OpenEXR>=3.2"]
+classifiers = [
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+]
+
+[project.urls]
+Repository = "https://github.com/juangea/bs-comfyui-sequence-io"
+Issues = "https://github.com/juangea/bs-comfyui-sequence-io/issues"
+
+# Metadata for the ComfyUI Registry (comfy-cli). Does not affect runtime.
+[tool.comfy]
+PublisherId = "bonestudio"
+DisplayName = "BS Sequence IO"
+Icon = "https://raw.githubusercontent.com/juangea/bs-comfyui-sequence-io/main/docs/icon.png"

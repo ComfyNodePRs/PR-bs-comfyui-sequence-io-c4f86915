@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Configuracion local (vive en <user>/default/sequence_io/; esto es solo el fallback fuera de ComfyUI)
+_config/
+
+# Temporales
+*.tmp
+*.log
+
+# Entornos
+.venv/
+venv/
+
+# Editores / SO / herramientas locales
+.vscode/
+.idea/
+.claude/
+.DS_Store
+Thumbs.db
+
+# Exports / paquetes
+*.part
+*.zip

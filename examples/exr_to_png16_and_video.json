@@ -1,0 +1,102 @@
+{
+  "id": "00000000-0000-0000-0000-000000000000",
+  "revision": 0,
+  "last_node_id": 3,
+  "last_link_id": 4,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "SequenceIO_LoadEXR",
+      "pos": [40, 80],
+      "size": [330, 494],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {"name": "folder", "type": "STRING", "widget": {"name": "folder"}, "link": null},
+        {"name": "pattern", "type": "STRING", "widget": {"name": "pattern"}, "link": null},
+        {"name": "frame_range", "type": "STRING", "widget": {"name": "frame_range"}, "link": null},
+        {"name": "skip_first_frames", "type": "INT", "widget": {"name": "skip_first_frames"}, "link": null},
+        {"name": "frame_count", "type": "INT", "widget": {"name": "frame_count"}, "link": null},
+        {"name": "frame_step", "type": "INT", "widget": {"name": "frame_step"}, "link": null},
+        {"name": "fps", "type": "FLOAT", "widget": {"name": "fps"}, "link": null},
+        {"name": "missing_frames", "type": "COMBO", "widget": {"name": "missing_frames"}, "link": null},
+        {"name": "mask_output", "type": "COMBO", "widget": {"name": "mask_output"}, "link": null},
+        {"name": "layer", "type": "STRING", "widget": {"name": "layer"}, "link": null},
+        {"name": "colorspace", "type": "COMBO", "widget": {"name": "colorspace"}, "link": null},
+        {"name": "exposure", "type": "FLOAT", "widget": {"name": "exposure"}, "link": null},
+        {"name": "clamp", "type": "BOOLEAN", "widget": {"name": "clamp"}, "link": null},
+        {"name": "alpha_mode", "type": "COMBO", "widget": {"name": "alpha_mode"}, "link": null}
+      ],
+      "outputs": [
+        {"name": "images", "type": "IMAGE", "links": [1]},
+        {"name": "mask", "type": "MASK", "links": [2]},
+        {"name": "video", "type": "VIDEO", "links": [4]},
+        {"name": "frame_count", "type": "INT", "links": null},
+        {"name": "fps", "type": "FLOAT", "links": [3]},
+        {"name": "folder", "type": "STRING", "links": null}
+      ],
+      "properties": {"Node name for S&R": "SequenceIO_LoadEXR"},
+      "widgets_values": ["E:/renders/shot010/exr", "beauty.####.exr", "", 0, 0, 1, 0, "error", "alpha", "", "linear_to_srgb", 0, true, "straight"]
+    },
+    {
+      "id": 2,
+      "type": "SequenceIO_SavePNG",
+      "pos": [560, 80],
+      "size": [330, 366],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {"name": "images", "type": "IMAGE", "link": 1},
+        {"name": "mask", "shape": 7, "type": "MASK", "link": 2},
+        {"name": "folder", "type": "STRING", "widget": {"name": "folder"}, "link": null},
+        {"name": "filename", "type": "STRING", "widget": {"name": "filename"}, "link": null},
+        {"name": "start_number", "type": "INT", "widget": {"name": "start_number"}, "link": null},
+        {"name": "fps", "type": "FLOAT", "widget": {"name": "fps"}, "link": 3},
+        {"name": "existing_files", "type": "COMBO", "widget": {"name": "existing_files"}, "link": null},
+        {"name": "write_mode", "type": "COMBO", "widget": {"name": "write_mode"}, "link": null},
+        {"name": "preview", "type": "COMBO", "widget": {"name": "preview"}, "link": null},
+        {"name": "write_sidecar", "type": "BOOLEAN", "widget": {"name": "write_sidecar"}, "link": null},
+        {"name": "bit_depth", "type": "COMBO", "widget": {"name": "bit_depth"}, "link": null},
+        {"name": "alpha", "type": "COMBO", "widget": {"name": "alpha"}, "link": null},
+        {"name": "compression", "type": "INT", "widget": {"name": "compression"}, "link": null},
+        {"name": "embed_workflow", "type": "BOOLEAN", "widget": {"name": "embed_workflow"}, "link": null}
+      ],
+      "outputs": [
+        {"name": "folder", "type": "STRING", "links": null},
+        {"name": "frame_count", "type": "INT", "links": null}
+      ],
+      "properties": {"Node name for S&R": "SequenceIO_SavePNG"},
+      "widgets_values": ["E:/renders/shot010/png16", "shot010.####", 1001, 24, "overwrite", "blocking", "first_frame", false, "16", "auto", 4, true]
+    },
+    {
+      "id": 3,
+      "type": "SaveVideo",
+      "pos": [560, 560],
+      "size": [330, 106],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {"name": "video", "type": "VIDEO", "link": 4},
+        {"name": "filename_prefix", "type": "STRING", "widget": {"name": "filename_prefix"}, "link": null},
+        {"name": "format", "type": "COMBO", "widget": {"name": "format"}, "link": null},
+        {"name": "codec", "type": "COMBO", "widget": {"name": "codec"}, "link": null}
+      ],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": ["video/shot010", "auto", "auto"]
+    }
+  ],
+  "links": [
+    [1, 1, 0, 2, 0, "IMAGE"],
+    [2, 1, 1, 2, 1, "MASK"],
+    [3, 1, 4, 2, 5, "FLOAT"],
+    [4, 1, 2, 3, 0, "VIDEO"]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {"ds": {"scale": 1, "offset": [0, 0]}},
+  "version": 0.4
+}
